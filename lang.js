@@ -36,7 +36,7 @@ const TEXT = {
     feel: 'As a rough guide, 10 dB more sounds about twice as loud.',
     privacyTitle: 'Privacy',
     privacy: 'No account, no ads. The sound is measured live and never recorded, saved or sent. The microphone turns off when you pause, stop or leave the app. A picture of the graph is saved on your phone only when you tap Save picture.',
-    madeBy: 'made by gionzana', coffee: '☕ buy me a coffee', more: 'find more', moreLink: 'apps by me',
+    madeBy: 'made by gionzana', coffee: '☕ buy me a coffee', more: 'find more', moreLink: 'apps by me', version: 'Version {}',
   },
   it: {
     menu: 'Menu', back: 'Indietro',
@@ -72,6 +72,6 @@ const TEXT = {
     feel: 'In linea di massima, 10 dB in più suonano forti circa il doppio.',
     privacyTitle: 'Privacy',
     privacy: 'Niente account, niente pubblicità. Il suono è misurato dal vivo e mai registrato, salvato o inviato. Il microfono si spegne quando metti in pausa, tocchi Stop o esci dall’app. Un’immagine del grafico viene salvata sul telefono solo quando tocchi Salva immagine.',
-    madeBy: 'creata da gionzana', coffee: '☕ offrimi un caffè', more: 'trova altre', moreLink: 'mie app',
+    madeBy: 'creata da gionzana', coffee: '☕ offrimi un caffè', more: 'trova altre', moreLink: 'mie app', version: 'Versione {}',
   },
 };

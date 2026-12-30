@@ -359,7 +359,18 @@ function renderMenu() {
     <h3>${esc(tr('privacyTitle'))}</h3>
     <p>${esc(tr('privacy'))}</p>
     <p class="credit">${esc(tr('madeBy'))} · <a href="https://buymeacoffee.com/gionzana" target="_blank" rel="noopener">${esc(tr('coffee'))}</a><br>
-      ${esc(tr('more'))} <a href="https://rb-gith.github.io/" target="_blank" rel="noopener">${esc(tr('moreLink'))}</a></p>`;
+      ${esc(tr('more'))} <a href="https://rb-gith.github.io/" target="_blank" rel="noopener">${esc(tr('moreLink'))}</a><br>
+      <span id="version"></span></p>`;
+  showVersion();
+}
+// The version really stored on this phone: the offline helper (sw.js) names its storage "brusio-v3".
+// While an update is arriving there are two for a moment; the lower one is still in use.
+async function showVersion() {
+  try {
+    const found = (await caches.keys()).map(k => /^brusio-v(\d+)$/.exec(k)).filter(Boolean).map(m => Number(m[1]));
+    const el = $('version');
+    if (el && found.length) el.textContent = tr('version', Math.min(...found));
+  } catch (e) { /* no offline storage: nothing to show */ }
 }
 function showMenu(on) {
   if (on) { pause(); renderMenu(); }
