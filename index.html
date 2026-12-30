@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light only">
+<meta name="theme-color" content="#FBF8F2">
+<meta name="description" content="A simple noise meter: see the level live and compare two sounds. Offline and private.">
+<title>Brusio</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main id="home" class="view">
+  <header class="topbar">
+    <h1>Brusio</h1>
+    <button class="icon-btn" id="menu-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </header>
+  <section id="intro" class="intro">
+    <img src="icons/icon.svg" alt="" width="88" height="88">
+    <p id="intro-text"></p>
+    <p id="intro-mic" class="small"></p>
+  </section>
+  <section id="meter" class="meter" hidden>
+    <div class="reading">
+      <div class="big"><span id="now">–</span> <span class="unit">dB</span></div>
+      <div id="approx" class="small"></div>
+      <div id="word" class="word"></div>
+    </div>
+    <div id="diff" class="diff" hidden><b id="diff-main"></b><span id="diff-sub"></span></div>
+    <canvas id="graph" role="img"></canvas>
+    <div class="stats">
+      <div><b id="s-min">–</b><span id="l-min"></span></div>
+      <div><b id="s-avg">–</b><span id="l-avg"></span></div>
+      <div><b id="s-max">–</b><span id="l-max"></span></div>
+    </div>
+    <button id="reset" class="link-btn"></button>
+  </section>
+  <p id="problem" class="problem" role="alert" hidden></p>
+  <div class="actions">
+    <button id="left" class="pill"></button>
+    <button id="right" class="pill full"></button>
+  </div>
+</main>
+<div id="menu" class="view" hidden></div>
+<div id="toast" class="toast" role="status"></div>
+<script src="lang.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
