@@ -7,7 +7,8 @@ A simple noise meter for your phone. See the level live and, if you like, compar
 ## How it works
 
 - **Start** and see the level in dB, a graph of the last 30 seconds, and min, average and max.
-- **Compare (optional):** measure the first sound for 10–20 seconds, tap Compare, get the second sound ready, tap Start. Brusio shows how much louder or quieter it is, with both sounds on the same graph. Under 3 dB it says "About the same".
+- **Compare (optional):** measure the first sound for 10–20 seconds, tap Compare, get the second sound ready, tap Start. Brusio shows how much louder or quieter it is, with both sounds on the same graph. Under 3 dB it says "About the same". Stop turns the microphone off and keeps the result on screen; Repeat second measures another sound against the same first one.
+- **Save picture:** after Stop or Pause, save the graph and numbers as an image, with names for the sounds if you like.
 - **Pause** turns the microphone off. So does leaving the app.
 
 ## About the numbers
@@ -16,7 +17,7 @@ Every phone's microphone is different, so the values are **approximate**. Use Br
 
 ## Privacy
 
-The sound is measured live on the phone. It is never recorded, saved or sent. Only the language choice is stored (`brusio-settings`).
+The sound is measured live on the phone. It is never recorded, saved or sent. A picture of the graph is saved only when you ask. Apart from that, only the language choice is stored (`brusio-settings`).
 
 ## Files
 
@@ -29,7 +30,8 @@ The sound is measured live on the phone. It is never recorded, saved or sent. On
 Un semplice fonometro per il telefono. Guarda il livello dal vivo e, se vuoi, confronta due suoni. Funziona offline, senza account.
 
 - **Inizia** e vedi il livello in dB, il grafico degli ultimi 30 secondi, min, media e max.
-- **Confronta (facoltativo):** misura il primo suono, tocca Confronta, prepara il secondo, tocca Inizia.
+- **Confronta (facoltativo):** misura il primo suono, tocca Confronta, prepara il secondo, tocca Inizia, poi Stop. Il risultato resta sullo schermo.
+- **Salva immagine:** dopo Stop o Pausa, salva grafico e numeri come immagine.
 - I valori sono **approssimativi**: vanno bene per confrontare con lo stesso telefono, non per misure ufficiali.
 - Il suono non viene mai registrato, salvato o inviato.
 

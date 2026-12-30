@@ -23,7 +23,10 @@ const SKIP = 5;                                // ignore the tap on the screen a
 const SLOW = 1 - Math.exp(-1 / PER_SEC);       // "Slow" setting of a sound meter: 1 second
 
 let state = 'idle';                            // idle | starting | on | paused
-let cmp = null;                                // null | { base, before, on }: the first sound's average and line
+// Comparing: null | { base, before, first, stage }. The first sound's average, line and numbers;
+// stage: ready (getting the second sound ready) | on (measuring it) | done (result on screen, microphone off)
+let cmp = null;
+let endedAt = null;                            // when the measurement was stopped, for the picture
 let slow = null, skip = 0, silentFor = 0, ticks = 0;
 let stats = newStats();
 let points = [];
@@ -45,7 +48,7 @@ function onBlock(meanSquare) {
   const db = Math.max(0, FULL_SCALE_DB + 10 * Math.log10(slow));
   points.push(db);
   if (points.length > GRAPH) points.shift();
-  if (!cmp || cmp.on) {
+  if (!cmp || cmp.stage === 'on') {
     stats.min = Math.min(stats.min, db);
     stats.max = Math.max(stats.max, db);
     stats.sum += db; stats.n++;                // plain average of the levels: one short bang counts little
@@ -74,7 +77,11 @@ async function start() {
       node.port.onmessage = e => onBlock(e.data);
       node.connect(ctx.destination);           // stays silent; keeps the meter running
     }
-    if (mine !== run) { got.getTracks().forEach(t => t.stop()); return; }
+    if (mine !== run || document.hidden) {     // cancelled, or the app was left meanwhile: microphone off
+      got.getTracks().forEach(t => t.stop());
+      if (mine === run) { state = before; ctx.suspend().catch(() => {}); render(); }
+      return;
+    }
     stream = got;
     source = ctx.createMediaStreamSource(stream);
     source.connect(node);
@@ -93,16 +100,22 @@ async function start() {
   render();
 }
 
+// Turns the microphone off. While measuring the second sound, this also ends the comparison.
 function pause() {
+  if (state === 'starting') { run++; state = points.length || cmp ? 'paused' : 'idle'; if (ctx) ctx.suspend().catch(() => {}); render(); return; }
   if (state !== 'on') return;
   run++;
   state = 'paused';
+  endedAt = new Date();
   const old = stream; stream = null;
   if (source) { source.disconnect(); source = null; }
   if (old) old.getTracks().forEach(t => t.stop()); // the microphone is really off
   if (ctx) ctx.suspend().catch(() => {});
   if (wake) { wake.release().catch(() => {}); wake = null; }
-  problem = null;
+  if (problem !== 'agc') problem = null;
+  if (cmp && cmp.stage === 'on') {
+    if (stats.n >= ENOUGH) cmp.stage = 'done'; else getReady();
+  }
   render();
 }
 
@@ -116,17 +129,29 @@ async function keepAwake() {
 /* ---------- Comparing ---------- */
 function compare() {
   if (stats.n < ENOUGH) { toast(tr('tooSoon')); return; }
-  cmp = { base: average(), before: points.slice(-stats.n), on: false };
+  cmp = { base: average(), before: points.slice(-stats.n), first: stats, stage: 'ready' };
   render();
 }
-function startSecond() {
-  cmp.on = true;
+function getReady() { cmp.stage = 'ready'; stats = cmp.first; points = []; }
+async function startSecond() {
+  if (state !== 'on') await start();
+  if (state !== 'on' || !cmp || cmp.stage !== 'ready') return;
+  cmp.stage = 'on';
   points = [];
   restart();
-  if (state === 'on') render(); else start();
+  render();
 }
-function cancelCompare() { points = cmp.before; cmp = null; render(); }
-function stopCompare() { cmp = null; points = []; restart(); render(); }
+function stopSecond() {
+  if (stats.n < ENOUGH) toast(tr('tooSoon'));
+  pause();
+}
+function repeatSecond() { getReady(); render(); }
+function newMeasurement() { cmp = null; points = []; restart(); render(); start(); }
+function cancelCompare() {
+  if (state === 'starting') pause();
+  points = cmp.before; stats = cmp.first; cmp = null;
+  render();
+}
 
 /* ---------- Screen ---------- */
 function show(id, text) { $(id).hidden = !text; if (text) $(id).textContent = text; }
@@ -137,18 +162,23 @@ function render() {
   const begun = state === 'on' || state === 'paused' || points.length > 0 || !!cmp;
   $('intro').hidden = begun;
   $('meter').hidden = !begun;
+  const stage = cmp ? cmp.stage : null, done = stage === 'done';
+  $('meter').classList.toggle('done', done);
   $('intro-text').textContent = tr('intro');
   $('intro-mic').textContent = tr('introMic');
   $('approx').textContent = tr('approx');
   for (const k of ['min', 'avg', 'max']) $('l-' + k).textContent = tr(k);
+  show('whose', stage && tr(stage === 'ready' ? 'firstSound' : 'secondSound'));
   $('reset').textContent = tr('reset');
   $('reset').hidden = !!cmp;
+  $('save').textContent = tr('savePic');
+  $('save').hidden = !(done || (!cmp && state === 'paused' && stats.n >= ENOUGH));
   $('graph').setAttribute('aria-label', tr('graph'));
   show('problem', problem && tr(problem));
   const left = $('left'), right = $('right');
-  left.hidden = !begun;
-  left.textContent = cmp && !cmp.on ? tr('cancel') : state === 'on' ? tr('pause') : tr('resume');
-  right.textContent = !begun || (cmp && !cmp.on) ? tr('start') : cmp ? tr('stopCompare') : tr('compare');
+  left.hidden = !begun || stage === 'on';
+  left.textContent = tr(stage === 'ready' ? 'cancel' : done ? 'repeat' : state === 'on' ? 'pause' : 'resume');
+  right.textContent = tr(!begun || stage === 'ready' ? 'start' : stage === 'on' ? 'stop' : done ? 'newOne' : 'compare');
   renderNumbers();
   drawGraph();
 }
@@ -156,8 +186,8 @@ function render() {
 function renderNumbers() {
   const db = points.length ? Math.round(points[points.length - 1]) : null;
   $('now').textContent = db === null ? '–' : db;
-  $('word').textContent = state === 'paused' ? tr('paused')
-    : cmp || db === null ? '' : tr(db < 50 ? 'quiet' : db < 70 ? 'moderate' : 'loud');
+  $('word').textContent = cmp ? (cmp.stage === 'done' ? tr('result') : '')
+    : state === 'paused' ? tr('paused') : db === null ? '' : tr(db < 50 ? 'quiet' : db < 70 ? 'moderate' : 'loud');
   const val = v => stats.n ? Math.round(v) : '–';
   $('s-min').textContent = val(stats.min);
   $('s-avg').textContent = val(average());
@@ -166,16 +196,16 @@ function renderNumbers() {
   $('diff').hidden = !cmp;
   if (!cmp) return;
   const base = Math.round(cmp.base);
-  let main, sub;
-  if (!cmp.on) { main = tr('readyMain', base); sub = tr('readySub'); }
-  else if (stats.n < ENOUGH) { main = tr('measuring'); sub = tr('readyMain', base); }
-  else {
-    const now = Math.round(average()), d = now - base;
-    main = Math.abs(d) < 3 ? tr('same') : tr(d > 0 ? 'louder' : 'quieter', Math.abs(d));
-    sub = tr('diffSub', now, base);
-  }
-  $('diff-main').textContent = main;
-  $('diff-sub').textContent = sub;
+  let text;
+  if (cmp.stage === 'ready') text = [tr('readyMain', base), tr('readySub')];
+  else if (stats.n < ENOUGH) text = [tr('measuring'), tr('readyMain', base)];
+  else text = [difference(), tr('diffSub', Math.round(average()), base)];
+  $('diff-main').textContent = text[0];
+  $('diff-sub').textContent = text[1];
+}
+function difference() {
+  const d = Math.round(average()) - Math.round(cmp.base);
+  return Math.abs(d) < 3 ? tr('same') : tr(d > 0 ? 'louder' : 'quieter', Math.abs(d));
 }
 
 function drawGraph() {
@@ -188,7 +218,11 @@ function drawGraph() {
   const g = cv.getContext('2d');
   g.setTransform(ratio, 0, 0, ratio, 0, 0);
   g.clearRect(0, 0, w, h);
-  const now = cmp && !cmp.on ? [] : points;    // while getting ready, only the first sound is drawn
+  paintGraph(g, w, h, true);
+}
+// Also used for the saved picture
+function paintGraph(g, w, h, withKey) {
+  const now = cmp && cmp.stage === 'ready' ? [] : points;    // while getting ready, only the first sound is drawn
   const all = cmp ? now.concat(cmp.before) : now;
   let lo = Math.min(40, Math.floor(Math.min(...all, 99) / 20) * 20);
   let hi = Math.max(80, Math.ceil(Math.max(...all, 0) / 20) * 20);
@@ -214,10 +248,10 @@ function drawGraph() {
     list.forEach((v, i) => i ? g.lineTo(X(i, list.length), Y(v)) : g.moveTo(X(i, list.length), Y(v)));
     g.stroke();
   };
-  if (cmp) {
-    line(cmp.before, '#BA7517', 2);
+  if (cmp) line(cmp.before, '#BA7517', 2);
+  if (cmp && withKey) {
     // Key in the middle, under the graph
-    const keys = [[tr('before'), '#BA7517', '#854F0B'], [tr('nowLabel'), '#7F77DD', '#3C3489']];
+    const keys = [[tr('first'), '#BA7517', '#854F0B'], [tr('second'), '#7F77DD', '#3C3489']];
     let x = (L + R - keys.reduce((sum, k) => sum + 22 + g.measureText(k[0]).width, 16)) / 2;
     for (const [word, color, ink] of keys) {
       g.strokeStyle = color; g.lineWidth = 3;
@@ -230,6 +264,82 @@ function drawGraph() {
   line(now, '#7F77DD', 2.5);
   g.fillStyle = '#3C3489';
   g.beginPath(); g.arc(X(now.length - 1, now.length), Y(now[now.length - 1]), 4.5, 0, 7); g.fill();
+}
+
+/* ---------- Saved picture: graph and numbers only, never the sound ---------- */
+let names = { first: '', second: '' };         // remembered until the app is closed
+function openSave() {
+  $('save-title').textContent = tr('savePic');
+  $('save-cancel').textContent = tr('cancel');
+  $('save-ok').textContent = tr('save');
+  $('n-first-label').textContent = tr(cmp ? 'nameFirst' : 'nameOne');
+  $('n-second-label').textContent = tr('nameSecond');
+  $('n-second-field').hidden = !cmp;
+  $('n-first').value = names.first;
+  $('n-second').value = names.second;
+  $('save-note').textContent = tr('saveNote');
+  $('save-box').showModal();
+}
+function fit(g, text, width) {
+  if (g.measureText(text).width <= width) return text;
+  let t = [...text];
+  while (t.length && g.measureText(t.join('') + '…').width > width) t.pop();
+  return t.join('') + '…';
+}
+function makePicture() {
+  const W = 360, H = cmp ? 440 : 372, scale = 3, P = 20;
+  const cv = document.createElement('canvas');
+  cv.width = W * scale; cv.height = H * scale;
+  const g = cv.getContext('2d');
+  g.scale(scale, scale);
+  const face = '"Segoe UI", Roboto, Arial, sans-serif';
+  const put = (text, x, y, size, color, align, bold) => {
+    g.font = (bold ? '600 ' : '') + size + 'px ' + face;
+    g.fillStyle = color; g.textAlign = align || 'left';
+    g.fillText(text, x, y);
+  };
+  g.fillStyle = '#FBF8F2'; g.fillRect(0, 0, W, H);
+  const phone = navigator.language || '';
+  const when = (endedAt || new Date()).toLocaleString(phone.toLowerCase().startsWith(lang) ? phone : lang === 'it' ? 'it-IT' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+  put('Brusio', P, 36, 20, '#26215C', 'left', true);
+  put(when, W - P, 36, 12, '#625E70', 'right');
+  g.font = '600 24px ' + face;
+  const title = cmp ? difference() : fit(g, names.first || tr('avgTitle', Math.round(average())), W - 2 * P);
+  put(title, W / 2, 80, 24, '#3C3489', 'center', true);
+  g.save();
+  g.translate(P, 98); g.textAlign = 'left';
+  paintGraph(g, W - 2 * P, 180, false);
+  g.restore();
+  // Table: one row per sound
+  const cols = [220, 280, 340];
+  let y = 308;
+  ['min', 'avg', 'max'].forEach((k, i) => put(tr(k), cols[i], y, 12, '#625E70', 'right'));
+  const row = (name, st, color, ink) => {
+    y += 28;
+    g.fillStyle = color; g.fillRect(P, y - 7, 14, 3);
+    g.font = '15px ' + face;
+    put(fit(g, name, 150), P + 20, y, 15, ink);
+    [st.min, st.sum / st.n, st.max].forEach((v, i) => put(Math.round(v), cols[i], y, 16, '#26215C', 'right', true));
+  };
+  if (cmp) row(names.first || tr('first'), cmp.first, '#BA7517', '#854F0B');
+  row((cmp ? names.second : names.first) || tr(cmp ? 'second' : 'sound'), stats, '#7F77DD', '#3C3489');
+  put(tr('picNote'), W / 2, H - 16, 11, '#625E70', 'center');
+  return cv;
+}
+function savePicture() {
+  names.first = $('n-first').value.trim();
+  if (cmp) names.second = $('n-second').value.trim();
+  $('save-box').close();
+  makePicture().toBlob(blob => {
+    if (!blob) { toast(tr('picFailed')); return; }
+    const d = endedAt || new Date(), two = n => String(n).padStart(2, '0');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `brusio-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.png`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    toast(tr('picSaved'));
+  }, 'image/png');
 }
 
 function renderMenu() {
@@ -269,16 +379,19 @@ function toast(msg) {
 
 /* ---------- Taps ---------- */
 $('left').addEventListener('click', () => {
-  if (cmp && !cmp.on) cancelCompare();
+  if (cmp && cmp.stage === 'ready') cancelCompare();
+  else if (cmp && cmp.stage === 'done') repeatSecond();
   else if (state === 'on') pause();
   else start();
 });
 $('right').addEventListener('click', () => {
-  if (!cmp && !points.length && state !== 'on' && state !== 'paused') start();
-  else if (!cmp) compare();
-  else if (!cmp.on) startSecond();
-  else stopCompare();
+  if (cmp) ({ ready: startSecond, on: stopSecond, done: newMeasurement })[cmp.stage]();
+  else if (!points.length && state !== 'on' && state !== 'paused') start();
+  else compare();
 });
+$('save').addEventListener('click', openSave);
+$('save-cancel').addEventListener('click', () => $('save-box').close());
+$('save-form').addEventListener('submit', e => { e.preventDefault(); savePicture(); });
 $('reset').addEventListener('click', () => { restart(); points = []; render(); });
 $('menu-btn').addEventListener('click', () => { history.pushState({ menu: true }, ''); showMenu(true); });
 $('menu').addEventListener('click', e => {
@@ -289,7 +402,7 @@ $('menu').addEventListener('click', e => {
 });
 addEventListener('popstate', () => showMenu(false));
 addEventListener('resize', drawGraph);
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'on') pause(); });
 
 if (history.state && history.state.menu) history.replaceState(null, '');
 render();

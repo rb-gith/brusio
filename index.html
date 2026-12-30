@@ -31,12 +31,18 @@
     </div>
     <div id="diff" class="diff" hidden><b id="diff-main"></b><span id="diff-sub"></span></div>
     <canvas id="graph" role="img"></canvas>
+    <div>
+    <p id="whose" class="whose" hidden></p>
     <div class="stats">
       <div><b id="s-min">–</b><span id="l-min"></span></div>
       <div><b id="s-avg">–</b><span id="l-avg"></span></div>
       <div><b id="s-max">–</b><span id="l-max"></span></div>
     </div>
-    <button id="reset" class="link-btn"></button>
+    </div>
+    <div class="links">
+      <button id="reset" class="link-btn"></button>
+      <button id="save" class="link-btn" hidden></button>
+    </div>
   </section>
   <p id="problem" class="problem" role="alert" hidden></p>
   <div class="actions">
@@ -45,6 +51,18 @@
   </div>
 </main>
 <div id="menu" class="view" hidden></div>
+<dialog id="save-box" aria-labelledby="save-title">
+  <form id="save-form" autocomplete="off">
+    <div class="sheet-bar">
+      <button type="button" id="save-cancel" class="plain"></button>
+      <h2 id="save-title"></h2>
+      <button type="submit" id="save-ok" class="save-pill"></button>
+    </div>
+    <label class="field"><span id="n-first-label"></span><input id="n-first" type="text" maxlength="40"></label>
+    <label class="field" id="n-second-field"><span id="n-second-label"></span><input id="n-second" type="text" maxlength="40"></label>
+    <p id="save-note" class="small"></p>
+  </form>
+</dialog>
 <div id="toast" class="toast" role="status"></div>
 <script src="lang.js"></script>
 <script src="app.js"></script>
