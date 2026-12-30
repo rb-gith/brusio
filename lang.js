@@ -4,6 +4,12 @@
 const TEXT = {
   en: {
     menu: 'Menu', back: 'Back',
+    tabLoud: 'Loudness', tabPitch: 'Pitch',
+    introPitch: 'How high or low is it? See the frequency and the note of a whistle, a hum or an instrument.',
+    noTone: 'No clear tone', low: 'mostly low sounds', middle: 'mostly middle sounds', high: 'mostly high sounds', mix: 'a mix of low and high sounds',
+    barsGraph: 'Bars from low to high frequencies', compareFirst: 'Finish or cancel the comparison first',
+    pitchTitle: 'The Pitch tab',
+    pitchHelp: ['The number is the frequency of the clearest tone, in hertz (Hz): the higher the number, the higher the sound. The amber bar shows where it is.', 'Below it is the nearest note. A4 is the 440 Hz used for tuning.', 'Noise, like rain or traffic, has no single tone: then the bars show how much low, middle and high sound there is.', 'Phone microphones pick up very low sounds (under 100 Hz) poorly, so those can look weaker than they are.'],
     intro: 'How noisy is it? See the level live. If you like, you can also compare two sounds.',
     introMic: 'Brusio needs the microphone. Nothing is recorded or sent anywhere.',
     start: 'Start', pause: 'Pause', resume: 'Continue', compare: 'Compare',
@@ -40,6 +46,12 @@ const TEXT = {
   },
   it: {
     menu: 'Menu', back: 'Indietro',
+    tabLoud: 'Volume', tabPitch: 'Frequenza',
+    introPitch: 'È acuto o grave? Guarda la frequenza e la nota di un fischio, un ronzio o uno strumento.',
+    noTone: 'Nessun tono chiaro', low: 'soprattutto suoni bassi', middle: 'soprattutto suoni medi', high: 'soprattutto suoni alti', mix: 'suoni bassi e alti insieme',
+    barsGraph: 'Barre dalle frequenze basse a quelle alte', compareFirst: 'Prima termina o annulla il confronto',
+    pitchTitle: 'La scheda Frequenza',
+    pitchHelp: ['Il numero è la frequenza del tono più chiaro, in hertz (Hz): più è grande, più il suono è acuto. La barra color ambra mostra dove si trova.', 'Sotto c’è la nota più vicina. Il La per accordare è a 440 Hz.', 'Un rumore, come la pioggia o il traffico, non ha un tono solo: allora le barre mostrano quanti suoni bassi, medi e alti ci sono.', 'I microfoni dei telefoni captano male i suoni molto bassi (sotto i 100 Hz), che possono sembrare più deboli di quanto sono.'],
     intro: 'Quanto rumore c’è? Guarda il livello dal vivo. Se vuoi, puoi anche confrontare due suoni.',
     introMic: 'A Brusio serve il microfono. Niente viene registrato o inviato.',
     start: 'Inizia', pause: 'Pausa', resume: 'Continua', compare: 'Confronta',

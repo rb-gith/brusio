@@ -1,7 +1,7 @@
 {
   "name": "Brusio",
   "short_name": "Brusio",
-  "description": "A simple noise meter: see the level live and compare two sounds. Offline and private.",
+  "description": "A simple noise meter: see the level live, compare two sounds and find their pitch. Offline and private.",
   "id": "/brusio/",
   "start_url": "./",
   "scope": "./",

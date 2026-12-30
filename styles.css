@@ -87,11 +87,23 @@ dialog::backdrop { background: rgba(38, 33, 92, .4); }
 .toast { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: 88vw; padding: 10px 18px; border-radius: 20px; background: var(--ink); color: #fff; font-size: 15px; text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s; }
 .toast.on { opacity: 1; }
 
+/* Pitch tab */
+.tone { font-size: 74px; min-height: 80px; display: flex; align-items: center; justify-content: center; }
+.tone .unit { margin: 0 0 0 10px; align-self: flex-end; line-height: 2; }
+.tone.words { font-size: 34px; }
+.note { min-height: 38px; font-size: 26px; font-weight: 600; color: var(--main); }
+.note.words { font-size: 19px; font-weight: 400; }
+#bars { display: block; width: 100%; height: min(300px, 38vh); }
+
 /* Short screens: everything a bit tighter */
 @media (max-height: 700px) {
   .topbar { min-height: 50px; }
   #home, .meter { gap: 8px; }
   .big { font-size: 70px; }
+  .tone { font-size: 60px; min-height: 66px; }
+  .tone.words { font-size: 30px; }
+  .tabs button { min-height: 36px; }
   #graph { height: 130px; }
   .diff { padding: 8px; }
 }
+@media (max-height: 640px) { #graph { height: 112px; } }

@@ -31,7 +31,9 @@ let slow = null, skip = 0, silentFor = 0, ticks = 0;
 let stats = newStats();
 let points = [];
 let problem = null;
-let ctx = null, node = null, source = null, stream = null, wake = null, run = 0;
+let tab = 'loud';                              // loud | pitch
+let pitch = null, heard = null, pitchFrom = 0, spectrum = null; // heard: what the Pitch tab shows
+let ctx = null, node = null, analyser = null, source = null, stream = null, wake = null, run = 0;
 
 function newStats() { return { min: Infinity, max: -Infinity, sum: 0, n: 0 }; }
 const average = () => stats.sum / stats.n;
@@ -43,6 +45,7 @@ function onBlock(meanSquare) {
   if (silentFor === 2 * PER_SEC) { problem = 'silent'; render(); }
   if (silentFor) return;
   if (problem === 'silent') { problem = null; render(); }
+  if (cmp && cmp.stage === 'done') return;     // the result stays as it is while the Pitch tab listens
   if (skip > 0) { skip--; return; }
   slow = slow === null ? meanSquare : slow + SLOW * (meanSquare - slow);
   const db = Math.max(0, FULL_SCALE_DB + 10 * Math.log10(slow));
@@ -76,6 +79,10 @@ async function start() {
       node = new AudioWorkletNode(ctx, 'meter', { channelCount: 1, channelCountMode: 'explicit' });
       node.port.onmessage = e => onBlock(e.data);
       node.connect(ctx.destination);           // stays silent; keeps the meter running
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 16384;                // about 1/3 second of sound: steps of 3 Hz
+      analyser.smoothingTimeConstant = 0;
+      spectrum = new Float32Array(analyser.frequencyBinCount);
     }
     if (mine !== run || document.hidden) {     // cancelled, or the app was left meanwhile: microphone off
       got.getTracks().forEach(t => t.stop());
@@ -85,6 +92,9 @@ async function start() {
     stream = got;
     source = ctx.createMediaStreamSource(stream);
     source.connect(node);
+    source.connect(analyser);
+    pitch = newPitch(ctx.sampleRate, analyser.fftSize);
+    pitchFrom = performance.now() + 700;       // skip the tap on the screen
     const track = stream.getAudioTracks()[0];
     track.onended = () => { if (stream === got) pause(); };
     if (track.getSettings && track.getSettings().autoGainControl === true) problem = 'agc';
@@ -106,7 +116,7 @@ function pause() {
   if (state !== 'on') return;
   run++;
   state = 'paused';
-  endedAt = new Date();
+  if (!cmp || cmp.stage !== 'done') endedAt = new Date();
   const old = stream; stream = null;
   if (source) { source.disconnect(); source = null; }
   if (old) old.getTracks().forEach(t => t.stop()); // the microphone is really off
@@ -124,6 +134,55 @@ async function keepAwake() {
     const w = await navigator.wakeLock.request('screen');
     if (state === 'on') wake = w; else w.release();
   } catch (e) { /* not available: the screen may dim */ }
+}
+
+/* ---------- Pitch tab ---------- */
+let pitchTicks = 0;
+setInterval(() => {
+  if (tab !== 'pitch' || state !== 'on' || $('home').hidden || silentFor || performance.now() < pitchFrom) return;
+  analyser.getFloatFrequencyData(spectrum);
+  const first = !heard;
+  // +10.6: the browser's scale for a pure tone, compared with its average power
+  heard = pitch.add(spectrum, FULL_SCALE_DB + 10.6);
+  drawBars();
+  if (first || pitchTicks++ % 4 === 0) renderPitch();
+}, 80);
+function setTab(next) {
+  if (next === tab) return;
+  if (cmp && cmp.stage !== 'done') { toast(tr('compareFirst')); return; }
+  tab = next;
+  if (tab === 'pitch') {                       // forget what was heard before the switch
+    if (state === 'on') { heard = null; pitch = newPitch(ctx.sampleRate, analyser.fftSize); pitchFrom = performance.now() + 300; }
+  } else if (cmp && (state === 'on' || state === 'starting')) pause(); // back to a finished comparison: microphone off
+  render();
+}
+const thousands = v => String(v).replace(/\B(?=(\d{3})+$)/g, lang === 'it' ? '.' : ',');
+function renderPitch() {
+  const hz = heard && heard.hz;
+  $('tone').classList.toggle('words', !hz);
+  $('note').classList.toggle('words', !hz);
+  if (hz) $('tone').innerHTML = `${thousands(Math.round(hz))}<span class="unit">Hz</span>`;
+  else $('tone').textContent = tr(heard ? 'noTone' : 'measuring');
+  $('note').textContent = hz ? noteName(hz, lang) : heard ? tr(heard.mostly) : '';
+}
+function drawBars() {
+  const cv = $('bars'), w = cv.clientWidth, h = cv.clientHeight;
+  if (!w) return;
+  const g = sharp(cv, w, h);
+  const B = h - 24, X = hz => Math.log(hz / PITCH_LOW) / PITCH_SPAN * w, one = w / PITCH_BARS;
+  const amber = heard && heard.hz ? barOf(heard.hz) : -1;
+  for (let i = 0; i < PITCH_BARS; i++) {
+    const db = heard ? heard.bars[i] : 0;      // 10 dB is an empty bar, 85 dB a full one
+    const tall = Math.max(3, Math.min(1, (db - 10) / 75) * (B - 4));
+    g.fillStyle = i === amber ? '#BA7517' : '#AFA9EC';
+    g.beginPath(); g.roundRect(i * one + one * 0.14, B - tall, one * 0.72, tall, 3); g.fill();
+  }
+  g.strokeStyle = g.fillStyle = '#625E70'; g.lineWidth = 1;
+  g.font = '12px "Segoe UI", Roboto, Arial, sans-serif'; g.textAlign = 'center';
+  g.beginPath(); g.moveTo(0, B + 0.5); g.lineTo(w, B + 0.5);
+  for (const hz of [100, 1000, 10000]) { g.moveTo(X(hz), B); g.lineTo(X(hz), B + 5); }
+  g.stroke();
+  g.fillText('100', X(100), h - 4); g.fillText(thousands(1000), X(1000), h - 4); g.fillText(thousands(10000) + ' Hz', X(10000), h - 4);
 }
 
 /* ---------- Comparing ---------- */
@@ -159,12 +218,18 @@ function show(id, text) { $(id).hidden = !text; if (text) $(id).textContent = te
 function render() {
   document.documentElement.lang = lang;
   $('menu-btn').setAttribute('aria-label', tr('menu'));
-  const begun = state === 'on' || state === 'paused' || points.length > 0 || !!cmp;
+  const isPitch = tab === 'pitch';
+  $('tab-loud').textContent = tr('tabLoud');
+  $('tab-pitch').textContent = tr('tabPitch');
+  $('tab-loud').setAttribute('aria-pressed', !isPitch);
+  $('tab-pitch').setAttribute('aria-pressed', isPitch);
+  const begun = isPitch ? state === 'on' || !!heard : state === 'on' || state === 'paused' || points.length > 0 || !!cmp;
   $('intro').hidden = begun;
-  $('meter').hidden = !begun;
+  $('meter').hidden = !begun || isPitch;
+  $('pitch').hidden = !begun || !isPitch;
   const stage = cmp ? cmp.stage : null, done = stage === 'done';
   $('meter').classList.toggle('done', done);
-  $('intro-text').textContent = tr('intro');
+  $('intro-text').textContent = tr(isPitch ? 'introPitch' : 'intro');
   $('intro-mic').textContent = tr('introMic');
   $('approx').textContent = tr('approx');
   for (const k of ['min', 'avg', 'max']) $('l-' + k).textContent = tr(k);
@@ -176,9 +241,11 @@ function render() {
   $('graph').setAttribute('aria-label', tr('graph'));
   show('problem', problem && tr(problem));
   const left = $('left'), right = $('right');
-  left.hidden = !begun || stage === 'on';
+  left.hidden = isPitch || !begun || stage === 'on';
   left.textContent = tr(stage === 'ready' ? 'cancel' : done ? 'repeat' : state === 'on' ? 'pause' : 'resume');
-  right.textContent = tr(!begun || stage === 'ready' ? 'start' : stage === 'on' ? 'stop' : done ? 'newOne' : 'compare');
+  right.textContent = tr(isPitch ? (state === 'on' ? 'pause' : begun ? 'resume' : 'start') : !begun || stage === 'ready' ? 'start' : stage === 'on' ? 'stop' : done ? 'newOne' : 'compare');
+  $('bars').setAttribute('aria-label', tr('barsGraph'));
+  if (isPitch) { renderPitch(); drawBars(); return; }
   renderNumbers();
   drawGraph();
 }
@@ -211,6 +278,10 @@ function difference() {
 function drawGraph() {
   const cv = $('graph'), w = cv.clientWidth, h = cv.clientHeight;
   if (!w) return;
+  paintGraph(sharp(cv, w, h), w, h, true);
+}
+// An empty canvas with one dot per screen pixel, so lines and letters are sharp
+function sharp(cv, w, h) {
   const ratio = window.devicePixelRatio || 1;
   if (cv.width !== Math.round(w * ratio) || cv.height !== Math.round(h * ratio)) {
     cv.width = Math.round(w * ratio); cv.height = Math.round(h * ratio);
@@ -218,7 +289,7 @@ function drawGraph() {
   const g = cv.getContext('2d');
   g.setTransform(ratio, 0, 0, ratio, 0, 0);
   g.clearRect(0, 0, w, h);
-  paintGraph(g, w, h, true);
+  return g;
 }
 // Also used for the saved picture
 function paintGraph(g, w, h, withKey) {
@@ -351,6 +422,8 @@ function renderMenu() {
       <button data-lang="en" aria-pressed="${lang === 'en'}">English</button>
       <button data-lang="it" aria-pressed="${lang === 'it'}">Italiano</button>
     </div>
+    <h3>${esc(tr('pitchTitle'))}</h3>
+    ${TEXT[lang].pitchHelp.map(s => `<p>${esc(s)}</p>`).join('')}
     <h3>${esc(tr('howTitle'))}</h3>
     <ol>${TEXT[lang].how.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
     <p>${esc(tr('fair'))}</p>
@@ -395,7 +468,10 @@ $('left').addEventListener('click', () => {
   else if (state === 'on') pause();
   else start();
 });
+$('tab-loud').addEventListener('click', () => setTab('loud'));
+$('tab-pitch').addEventListener('click', () => setTab('pitch'));
 $('right').addEventListener('click', () => {
+  if (tab === 'pitch') { if (state === 'on') pause(); else start(); return; }
   if (cmp) ({ ready: startSecond, on: stopSecond, done: newMeasurement })[cmp.stage]();
   else if (!points.length && state !== 'on' && state !== 'paused') start();
   else compare();
@@ -412,7 +488,7 @@ $('menu').addEventListener('click', e => {
   else if (b.dataset.lang) setLang(b.dataset.lang);
 });
 addEventListener('popstate', () => showMenu(false));
-addEventListener('resize', drawGraph);
+addEventListener('resize', () => { drawGraph(); drawBars(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'on') pause(); });
 
 if (history.state && history.state.menu) history.replaceState(null, '');

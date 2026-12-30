@@ -1,5 +1,5 @@
 // Bump VERSION whenever any app file changes, so phones download the new version.
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = 'brusio-' + VERSION;
 const ASSETS = [
   './',
@@ -8,6 +8,7 @@ const ASSETS = [
   'lang.js',
   'app.js',
   'meter.js',
+  'pitch.js',
   'manifest.webmanifest',
   'icons/icon.svg',
   'icons/icon-192.png',
